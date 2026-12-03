@@ -49,8 +49,8 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';
-const SKIP_PRICE_CENTS = parseInt(process.env.SKIP_PRICE_CENTS || '500', 10);
-const SUPER_SKIP_PRICE_CENTS = parseInt(process.env.SUPER_SKIP_PRICE_CENTS || '1500', 10);
+const SKIP_PRICE_CENTS = parseInt(process.env.SKIP_PRICE_CENTS || '325', 10);
+const SUPER_SKIP_PRICE_CENTS = parseInt(process.env.SUPER_SKIP_PRICE_CENTS || '700', 10);
 
 let stripe = null;
 if (STRIPE_SECRET_KEY) {
