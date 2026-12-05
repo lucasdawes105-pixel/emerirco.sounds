@@ -672,8 +672,7 @@ function updateTtsWidget(container, data, isObs){
 }
 
 function renderAll(data){
-  if(cleanMode){
-    function renderAdminRatingWidget(data){
+  function renderAdminRatingWidget(data){
   const t = themify('adminrating');
   const a = data.active;
   const r = data.adminLiveRating;
@@ -723,6 +722,7 @@ function renderAll(data){
       ${barsHtml}
     </div>`;
 }
+  if(cleanMode){
     const host = document.getElementById('obsSingleHost');
     if(widgetMode === 'wheel') updateWheelWidget(host, data);
     else if(widgetMode === 'queue') host.innerHTML = renderQueueWidget(data);
