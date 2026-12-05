@@ -269,6 +269,19 @@ canvas.wheel-canvas{width:240px;height:240px;border-radius:50%;box-shadow:0 0 0 
         <button class="btn" type="button" onclick="copyUrl('url-tts',this)">Copy URL</button>
       </div>
     </div>
+    <div class="card">
+      <div>
+        <div class="eyebrow">Widget 07 · Host Scorecard</div>
+        <h3 style="margin:6px 0 4px">Admin Live Rating HUD</h3>
+        <p class="muted" style="margin:0;font-size:12px">Private host scorecard showing your live sliders, genre breakdown bars, and overall rating—auto-resets on track change.</p>
+      </div>
+      <div class="w-controls" data-widget="adminrating"></div>
+      <div id="mount-adminrating"></div>
+      <div class="url-row">
+        <input readonly id="url-adminrating" value="">
+        <button class="btn" type="button" onclick="copyUrl('url-adminrating',this)">Copy URL</button>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -280,7 +293,7 @@ const widgetMode = params.get('widget'); // 'now' | 'wheel' | 'queue' | 'chyron'
 const cleanMode = params.get('clean') === '1' || Boolean(widgetMode);
 const origin = location.origin;
 
-const WIDGET_IDS = ['now', 'wheel', 'queue', 'chyron', 'cta', 'tts'];
+const WIDGET_IDS = ['now', 'wheel', 'queue', 'chyron', 'cta', 'tts', 'adminrating'];const DEFAULTS = { c1: '#55e078', c2: '#b8f36b', c3: '#f7d060', bg: '#09150d', txt: '#f1f8f0' };
 const DEFAULTS = { c1: '#55e078', c2: '#b8f36b', c3: '#f7d060', bg: '#09150d', txt: '#f1f8f0' };
 
 function normHex(v, fb){
@@ -660,12 +673,63 @@ function updateTtsWidget(container, data, isObs){
 
 function renderAll(data){
   if(cleanMode){
+    function renderAdminRatingWidget(data){
+  const t = themify('adminrating');
+  const a = data.active;
+  const r = data.adminLiveRating;
+  const hostName = (r && r.hostName) ? r.hostName : 'Host';
+  const hasScore = Boolean(a && r && r.ratings && Number.isFinite(Number(r.average)));
+  const score = hasScore ? Number(r.average).toFixed(1) : '—';
+  const entries = hasScore ? Object.entries(r.ratings) : [];
+
+  const barsHtml = hasScore
+    ? entries.map(([label, val]) => {
+        const num = Number(val) || 0;
+        const pct = Math.max(0, Math.min(100, (num / 10) * 100));
+        return `
+          <div style="margin-top:8px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+              <span style="color:${t.txt};font-weight:600">${esc(label)}</span>
+              <span style="color:${t.c2};font-weight:800">${num.toFixed(1)}</span>
+            </div>
+            <div style="height:6px;border-radius:999px;background:rgba(${t.txtRgb},.12);overflow:hidden">
+              <div style="width:${pct}%;height:100%;border-radius:999px;background:linear-gradient(90deg,${t.c1},${t.c2})"></div>
+            </div>
+          </div>`;
+      }).join('')
+    : `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px dashed rgba(${t.c1Rgb},.35);font-size:12px;color:${t.muted};text-align:center">
+         ${a ? 'Waiting for live host rating…' : 'Waiting for active track…'}
+       </div>`;
+
+  return `
+    <div style="${t.boxStyle}padding:16px;border-radius:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div style="min-width:0">
+          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${t.c1}">
+            ${esc(hostName)} · Live Scorecard
+          </div>
+          <div style="font-size:16px;font-weight:800;color:${t.txt};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">
+            ${a ? esc(a.track) : 'No Track Playing'}
+          </div>
+          <div style="font-size:12px;color:${t.muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${a ? `${esc(a.artist)}${a.genre ? ' · ' + esc(a.genre) : ''}` : 'Start a track in Admin Deck'}
+          </div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;padding:8px 12px;border-radius:12px;background:rgba(${t.c1Rgb},.14);border:1px solid rgba(${t.c1Rgb},.35)">
+          <div style="font-size:26px;font-weight:900;line-height:1;color:${hasScore ? t.c2 : t.muted}">${score}</div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${t.muted};margin-top:3px">/ 10</div>
+        </div>
+      </div>
+      ${barsHtml}
+    </div>`;
+}
     const host = document.getElementById('obsSingleHost');
     if(widgetMode === 'wheel') updateWheelWidget(host, data);
     else if(widgetMode === 'queue') host.innerHTML = renderQueueWidget(data);
     else if(widgetMode === 'chyron') host.innerHTML = renderChyronWidget(data);
     else if(widgetMode === 'cta') host.innerHTML = renderCtaWidget(data);
     else if(widgetMode === 'tts') updateTtsWidget(host, data, true);
+      else if(widgetMode === 'adminrating') host.innerHTML = renderAdminRatingWidget(data);
     else host.innerHTML = renderNowWidget(data);
   }else{
     document.getElementById('mount-now').innerHTML = renderNowWidget(data);
@@ -673,6 +737,7 @@ function renderAll(data){
     document.getElementById('mount-queue').innerHTML = renderQueueWidget(data);
     document.getElementById('mount-chyron').innerHTML = renderChyronWidget(data);
     document.getElementById('mount-cta').innerHTML = renderCtaWidget(data);
+    document.getElementById('mount-adminrating').innerHTML = renderAdminRatingWidget(data);
     updateTtsWidget(document.getElementById('mount-tts'), data, false);
   }
 }
