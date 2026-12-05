@@ -67,6 +67,46 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const JSONBIN_ID = process.env.JSONBIN_ID || '';
+const JSONBIN_KEY = process.env.JSONBIN_KEY || '';
+let syncTimer = null;
+
+async function pullFromCloudDB() {
+  if (!JSONBIN_ID || !JSONBIN_KEY) return;
+  try {
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}/latest`, {
+      headers: { 'X-Master-Key': JSONBIN_KEY }
+    });
+    if (!r.ok) return;
+    const payload = await r.json();
+    if (payload && payload.record && Array.isArray(payload.record.submissions)) {
+      fs.writeFileSync(DB_FILE, JSON.stringify(payload.record, null, 2));
+      console.log('Restored database from JSONBin:', payload.record.submissions.length, 'submissions');
+    }
+  } catch (err) {
+    console.error('JSONBin pull failed:', err.message);
+  }
+}
+
+function pushToCloudDB(data) {
+  if (!JSONBIN_ID || !JSONBIN_KEY) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try {
+      await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': JSONBIN_KEY,
+          'X-Bin-Versioning': 'false'
+        },
+        body: JSON.stringify(data)
+      });
+    } catch (err) {
+      console.error('JSONBin push failed:', err.message);
+    }
+  }, 400);
+}
 
 const GENRE_CRITERIA = {
   'Hip-hop / Rap': ['Bars & Delivery', 'Beat / Bounce', 'Mix & 808s', 'Replay Value'],
@@ -176,6 +216,7 @@ function readDB() {
 
 function writeDB(db) {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  pushToCloudDB(db);
 }
 
 function summarizeCommunity(sub) {
@@ -936,6 +977,8 @@ app.use((err, _req, res, _next) => {
   res.status(400).json({ error: err.message || 'Request failed.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`☘ emerieco.sounds running at http://localhost:${PORT}`);
+pullFromCloudDB().then(() => {
+  app.listen(PORT, () => {
+    console.log(`🍀 emerieco.sounds running at http://localhost:${PORT}`);
+  });
 });
