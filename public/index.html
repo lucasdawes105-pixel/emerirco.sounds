@@ -1317,20 +1317,28 @@ $('#submissionForm').addEventListener('submit',async e=>{
 });
 
 async function buyPriority(tier){
- if(!latestSubmissionId){
-  showToast('Submit your song first, then choose Skip or Super Skip.');
-  if(typeof window.__smoothJumpTo==='function')window.__smoothJumpTo('#submit','OPENING SUBMISSION DECK');
-  else document.querySelector('#submit').scrollIntoView({behavior:'smooth'});
-  return;
- }
- const cashtag = '$YourCashTag';
-  const price = tier === 'super_skip' ? '$15' : '$5';
-  const label = tier === 'super_skip' ? 'Super Skip' : 'Skip';
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(cashtag).catch(()=>{});
+  if(!latestSubmissionId){
+    showToast('Submit your song first, then choose Skip or Super Skip.');
+    if(typeof window.__smoothJumpTo==='function')window.__smoothJumpTo('#submit','OPENING SUBMISSION DECK');
+    else document.querySelector('#submit').scrollIntoView({behavior:'smooth'});
+    return;
   }
-  alert(`Send ${price} to ${cashtag} on Cash App for ${label} Priority!\n\nInclude your Artist & Track Name in the memo so we can bump your track to the top.\n\n(${cashtag} has been copied to your clipboard!)`);
-  showToast(`Send ${price} to ${cashtag} on Cash App with your track name!`);
+  try {
+    showToast('Opening Stripe Checkout...');
+    const res = await fetch('/api/create-checkout-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId: latestSubmissionId, tier })
+    });
+    const data = await res.json();
+    if (data.url) {
+      window.location.href = data.url;
+    } else {
+      showToast(data.error || 'Could not start Stripe Checkout.');
+    }
+  } catch (err) {
+    showToast('Network error starting checkout.');
+  }
 }
 
 const params=new URLSearchParams(location.search);
