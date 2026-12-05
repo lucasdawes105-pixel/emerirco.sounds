@@ -329,6 +329,9 @@ async function syncLivePanel() {
           ${np.song_url ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(np.song_url)}">Open Link ↗</a>` : ''}
           ${np.audio_url ? `<audio controls src="${esc(np.audio_url)}"></audio>` : ''}
         </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px">
+  <span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--lime)">${esc((np.genre || 'Track').toUpperCase())} — LIVE RATING RUBRIC</span>
+</div>
         <div class="np-sliders" id="npCriteriaSliders">
           ${criteria.map((c, idx) => `
             <div class="np-slider-box">
@@ -340,6 +343,12 @@ async function syncLivePanel() {
             </div>
           `).join('')}
         </div>
+        <div id="npAdminTags" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+  <button type="button" class="btn ghost" style="font-size:12px;padding:6px 12px;border-radius:999px" onclick="toggleAdminTag(this,'🔥 Playlist Ready')">🔥 Playlist Ready</button>
+  <button type="button" class="btn ghost" style="font-size:12px;padding:6px 12px;border-radius:999px" onclick="toggleAdminTag(this,'💎 Hidden Gem')">💎 Hidden Gem</button>
+  <button type="button" class="btn ghost" style="font-size:12px;padding:6px 12px;border-radius:999px" onclick="toggleAdminTag(this,'🎛️ Clean Mix')">🎛️ Clean Mix</button>
+  <button type="button" class="btn ghost" style="font-size:12px;padding:6px 12px;border-radius:999px" onclick="toggleAdminTag(this,'⚡ High Energy')">⚡ High Energy</button>
+</div>
         <div style="display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;margin-top:12px">
           <input class="inline-input" id="npAdminFeedback" placeholder="Write live review note (used when publishing official score)...">
           <button class="btn ghost" type="button" onclick="submitAdminLiveVote()">Cast Live Vote 📡</button>
@@ -352,7 +361,20 @@ async function syncLivePanel() {
     }
   } catch (_) {}
 }
-
+function toggleAdminTag(btn, tag) {
+  const active = btn.classList.toggle('active');
+  btn.style.background = active ? 'rgba(85,224,120,.2)' : '';
+  btn.style.borderColor = active ? 'var(--lime)' : '';
+  btn.style.color = active ? 'var(--lime)' : '';
+  const inp = document.getElementById('npAdminFeedback');
+  if (inp) {
+    let parts = inp.value.split(' · ').map(s => s.trim()).filter(Boolean);
+    if (active && !parts.includes(tag)) parts.push(tag);
+    if (!active) parts = parts.filter(p => p !== tag);
+    inp.value = parts.join(' · ');
+  }
+  pushAdminRatingToWidget();
+}
 function updateNpOverall(idx, val) {
   const lbl = document.getElementById('npCritVal-' + idx);
   if (lbl) lbl.textContent = Number(val).toFixed(1);
