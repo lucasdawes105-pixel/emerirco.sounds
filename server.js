@@ -407,7 +407,8 @@ app.get('/api/now-playing', (_req, res) => {
       genre: q.genre,
       priority: q.priority
     })),
-    lastWheelSpin: db.lastWheelSpin,
+    lastWheelSpin: db.lastWheelSpin || null,
+lastSkipAlert: db.lastSkipAlert || null,
     queueCount: queue.length,
     publishedCount: db.submissions.filter(s => s.status === 'published').length
   });
