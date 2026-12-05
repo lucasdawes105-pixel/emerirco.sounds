@@ -450,6 +450,7 @@ app.get('/api/now-playing', (_req, res) => {
     })),
     lastWheelSpin: db.lastWheelSpin || null,
 lastSkipAlert: db.lastSkipAlert || null,
+    adminLiveRating: (db.adminLiveRating && active && db.adminLiveRating.trackId === active.id) ? db.adminLiveRating : null,
     queueCount: queue.length,
     publishedCount: db.submissions.filter(s => s.status === 'published').length
   });
@@ -972,7 +973,20 @@ app.delete('/api/admin/submissions/:id', requireAdmin, (req, res) => {
   writeDB(db);
   res.json({ ok: true });
 });
-
+app.post('/api/admin/live-rating', requireAdmin, (req, res) => {
+  const { trackId, ratings, average, hostName } = req.body || {};
+  if (!trackId || !ratings) return res.status(400).json({ error: 'Track ID and ratings required.' });
+  const db = readDB();
+  db.adminLiveRating = {
+    trackId: Number(trackId),
+    hostName: hostName || req.adminName || 'Host',
+    ratings,
+    average: Number(average),
+    updatedAt: Date.now()
+  };
+  writeDB(db);
+  res.json({ ok: true, adminLiveRating: db.adminLiveRating });
+});
 app.use((err, _req, res, _next) => {
   res.status(400).json({ error: err.message || 'Request failed.' });
 });
