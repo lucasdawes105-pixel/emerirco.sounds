@@ -250,9 +250,18 @@ app.post('/api/webhook/stripe', express.raw({ type: 'application/json' }), (req,
       const db = readDB();
       const item = db.submissions.find(s => s.id === subId);
       if (item) {
-        item.priority = tier === 'super_skip' ? 2 : 1;
-        writeDB(db);
-      }
+  item.priority = tier === 'super_skip' ? 2 : 1;
+  db.lastSkipAlert = {
+    alertId: Date.now() + '-' + item.id,
+    artist: item.artist,
+    track: item.track,
+    tier: tier === 'super_skip' ? 'Super Skip' : 'Skip',
+    amount: tier === 'super_skip' ? '$7.00' : '$3.25',
+    message: `${item.artist} just bought a ${tier === 'super_skip' ? 'Super Skip' : 'Skip'} for ${item.track}!`,
+    createdAt: Date.now()
+  };
+  writeDB(db);
+}
     }
   }
   res.json({ received: true });
