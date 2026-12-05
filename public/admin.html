@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07130b"><title>emeraldco.sounds — Admin Console</title>
 <style>
-:root{--bg:#060f09;--panel:#0e1911;--panel2:#152419;--line:#263f2d;--text:#f1f8f0;--muted:#9ab09d;--green:#55e078;--lime:#b8f36b;--danger:#ff6b6b}
+:root{--bg:#060f09;--panel:#0e1911;--panel2:#152419;--line:#263f2d;--text:#f1f8f0;--muted:#9ab09d;--green:#55e078;--lime:#b8f36b;--gold:#f7d060;--danger:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1b542a 0,transparent 35%),var(--bg);color:var(--text);font-family:Inter,system-ui,Segoe UI,sans-serif}
 a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit}
 .top{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,20px);position:sticky;top:0;z-index:10;background:#060f09eb;backdrop-filter:blur(16px);border-bottom:1px solid #ffffff13}
@@ -27,14 +27,23 @@ h1{font-size:clamp(30px,5vw,44px);letter-spacing:-2px;margin:10px 0 8px}
 .item-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .pill{border:1px solid #55e07855;color:var(--lime);padding:4px 10px;border-radius:20px;font-size:10px;font-weight:900}
 .pill.super{background:#55e07822;border-color:var(--lime)}
-.row-actions{display:grid;grid-template-columns:105px 1fr auto auto;gap:10px;align-items:center}
+.row-actions{display:grid;grid-template-columns:105px 1fr auto auto auto;gap:10px;align-items:center}
 audio{width:100%;height:36px;border-radius:8px}
 .msg{margin-top:10px;font-size:12px;color:var(--lime)}
+
+/* === LIVE NOW PLAYING RATING CARD === */
+.np-panel{border:1px solid rgba(85,224,120,.45);background:linear-gradient(145deg,#102316,#0a150e);border-radius:18px;padding:22px;margin-bottom:22px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.np-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.np-sliders{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.np-slider-box{background:#07110a;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.np-slider-top{display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:8px}
+.np-slider-box input[type="range"]{width:100%;accent-color:var(--green);cursor:pointer}
+
 #pageWarp{position:fixed;inset:0;z-index:9998;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 50%,rgba(22,73,36,.96) 0%,rgba(7,17,10,.98) 65%,#030805 100%);backdrop-filter:blur(14px);opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s ease}
 #pageWarp.is-active{opacity:1;visibility:visible;pointer-events:auto}
 .warp-clover{font-size:40px;color:var(--green);filter:drop-shadow(0 0 16px rgba(85,224,120,.75))}
 .warp-label{font-size:10px;font-weight:900;letter-spacing:2.8px;text-transform:uppercase;color:var(--lime)}
-@media(max-width:780px){.row-actions{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:780px){.row-actions{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.np-sliders{grid-template-columns:1fr}}
 </style></head><body>
 <div id="pageWarp"><div class="warp-clover">☘</div><div class="warp-label">RETURNING TO HOMEPAGE</div></div>
 <header class="top">
@@ -48,7 +57,7 @@ audio{width:100%;height:36px;border-radius:8px}
 <main>
   <div class="eyebrow">♣ Listening Room Control</div>
   <h1>Admin Review Console</h1>
-  <p class="muted">Listen to pending submissions, adjust priority tiers, publish 0–10 scores, and manage published reviews.</p>
+  <p class="muted">Listen to pending submissions, rate the live playing track with genre criteria sliders, publish 0–10 scores, and manage published reviews.</p>
 
   <div class="auth-box" id="loginBox">
     <h3 style="margin:0 0 6px" id="authTitle">Admin Sign In</h3>
@@ -75,6 +84,11 @@ audio{width:100%;height:36px;border-radius:8px}
   </div>
 
   <div id="dashboard" style="display:none">
+    <!-- LIVE NOW PLAYING RATING DECK -->
+    <div class="np-panel" id="adminNowPlayingPanel">
+      <div class="muted">Checking active track in listening room…</div>
+    </div>
+
     <div class="panel" style="margin-top:0;margin-bottom:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
       <div>
         <div style="font-weight:800;font-size:15px;">TikTok Live Status</div>
@@ -171,6 +185,9 @@ audio{width:100%;height:36px;border-radius:8px}
 <script>
 const $=s=>document.querySelector(s);
 let cachedState={queue:[],reviews:[]};
+let renderedNpId = null;
+let currentNpData = null;
+
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 document.addEventListener('click',e=>{
@@ -192,6 +209,7 @@ async function checkSession(){
   renderDashboard();
   loadCuratedAdmin();
   loadAdminProfile();
+  syncLivePanel();
  }
 }
 
@@ -262,7 +280,138 @@ $('#loginForm').addEventListener('submit',async e=>{
   return;
  }
  $('#adminPass').value='';
- 
+ checkSession();
+});
+
+// === LIVE NOW PLAYING RATING DECK (HOMEPAGE STYLE) ===
+async function syncLivePanel() {
+  try {
+    const r = await fetch('/api/now-playing');
+    if (!r.ok) return;
+    const data = await r.json();
+    if (data.tiktokLive) {
+      tiktokLiveState = data.tiktokLive;
+      renderTikTokButtons();
+    }
+    const np = data.nowPlaying;
+    currentNpData = np;
+    const host = document.getElementById('adminNowPlayingPanel');
+    if (!host) return;
+
+    if (!np) {
+      renderedNpId = null;
+      host.innerHTML = `<div class="eyebrow">📡 Live Listening Room</div><div class="muted" style="margin-top:6px">No track is currently spinning live. Click <b>Spin Live 📡</b> on any song in the queue below to load it here and rate it live!</div>`;
+      return;
+    }
+
+    const comm = np.community || { count: 0, average: null };
+    const liveAvgText = comm.average !== null && comm.average !== undefined
+      ? `Live Score: ${Number(comm.average).toFixed(1)} / 10 (${comm.count} vote${comm.count === 1 ? '' : 's'})`
+      : 'No live votes yet';
+
+    // Only rebuild sliders when the active track changes so user slider dragging never resets
+    if (renderedNpId !== np.id) {
+      renderedNpId = np.id;
+      const criteria = np.criteria || ['Production', 'Performance', 'Originality', 'Replay Value'];
+      host.innerHTML = `
+        <div class="np-head">
+          <div>
+            <div class="eyebrow">📡 Now Spinning Live · ${esc(np.genre)}</div>
+            <h2 style="margin:6px 0 2px;letter-spacing:-0.8px">${esc(np.track)} <span class="muted" style="font-weight:500">by ${esc(np.artist)}</span></h2>
+            <div class="muted" id="npLiveStatText" style="font-size:12px;color:var(--lime)">${liveAvgText}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)">Your Overall</div>
+            <div id="npAdminOverall" style="font-size:32px;font-weight:950;color:var(--gold);line-height:1">8.0</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          ${np.song_url ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(np.song_url)}">Open Link ↗</a>` : ''}
+          ${np.audio_url ? `<audio controls src="${esc(np.audio_url)}"></audio>` : ''}
+        </div>
+        <div class="np-sliders" id="npCriteriaSliders">
+          ${criteria.map((c, idx) => `
+            <div class="np-slider-box">
+              <div class="np-slider-top">
+                <span>${esc(c)}</span>
+                <span id="npCritVal-${idx}" style="color:var(--lime)">8.0</span>
+              </div>
+              <input type="range" min="1" max="10" step="0.5" value="8.0" data-crit="${esc(c)}" oninput="updateNpOverall(${idx}, this.value)">
+            </div>
+          `).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;margin-top:12px">
+          <input class="inline-input" id="npAdminFeedback" placeholder="Write live review note (used when publishing official score)...">
+          <button class="btn ghost" type="button" onclick="submitAdminLiveVote()">Cast Live Vote 📡</button>
+          <button class="btn" type="button" onclick="publishFromLiveDeck()">Publish Official Score ♣</button>
+        </div>
+      `;
+    } else {
+      const statEl = document.getElementById('npLiveStatText');
+      if (statEl) statEl.textContent = liveAvgText;
+    }
+  } catch (_) {}
+}
+
+function updateNpOverall(idx, val) {
+  const lbl = document.getElementById('npCritVal-' + idx);
+  if (lbl) lbl.textContent = Number(val).toFixed(1);
+  const sliders = Array.from(document.querySelectorAll('#npCriteriaSliders input[type="range"]'));
+  if (!sliders.length) return;
+  const avg = sliders.reduce((sum, el) => sum + parseFloat(el.value || 8), 0) / sliders.length;
+  const out = document.getElementById('npAdminOverall');
+  if (out) out.textContent = avg.toFixed(1);
+}
+
+function getNpRatingsObject() {
+  const sliders = Array.from(document.querySelectorAll('#npCriteriaSliders input[type="range"]'));
+  const ratings = {};
+  sliders.forEach(el => {
+    ratings[el.dataset.crit] = parseFloat(el.value || 8);
+  });
+  const vals = Object.values(ratings);
+  const avg = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : 8.0;
+  return { ratings, avg };
+}
+
+async function submitAdminLiveVote() {
+  if (!currentNpData) return;
+  const { ratings } = getNpRatingsObject();
+  const r = await fetch('/api/rate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      trackId: currentNpData.id,
+      voter: cachedState.currentAdminName || 'Host',
+      ratings
+    })
+  });
+  const out = await r.json();
+  if (!r.ok) {
+    alert(out.error || 'Could not submit live vote.');
+    return;
+  }
+  syncLivePanel();
+  alert('📡 Live rating submitted to stream HUD!');
+}
+
+async function publishFromLiveDeck() {
+  if (!currentNpData) return;
+  const { avg } = getNpRatingsObject();
+  const review = (document.getElementById('npAdminFeedback')?.value || '').trim() || `Live stream review — Overall ${avg.toFixed(1)}/10`;
+  const r = await fetch(`/api/admin/submissions/${currentNpData.id}/publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ score: avg, review })
+  });
+  if (!r.ok) {
+    alert('Could not publish official review.');
+    return;
+  }
+  alert(`♣ Published "${currentNpData.track}" with official score ${avg.toFixed(1)}/10!`);
+  checkSession();
+}
+
 let adminArtists = [];
 let adminTracks = [];
 
@@ -358,7 +507,6 @@ async function saveTopArtists() {
   if (r.ok) alert('🏆 Top 5 Artists saved to homepage!');
 }
 
-
 function previewAvatarUrl(url) {
   const box = document.getElementById('adminAvatarPreview');
   if (url && url.trim()) {
@@ -435,9 +583,6 @@ async function saveTopTracks() {
   });
   if (r.ok) alert('🔥 Top 10 Tracks saved to homepage!');
 }
-
-checkSession();
-});
 
 async function logoutAdmin(){
  await fetch('/api/admin/logout',{method:'POST'});
@@ -532,8 +677,15 @@ async function publishReview(id){
 }
 
 async function adminSpinWheel(){const r=await fetch("/api/wheel/spin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({onlyStandard:true})});const out=await r.json();if(!r.ok){alert(out.error||"Spin failed");return;}alert("🎰 Winner: "+out.spin.winnerArtist+" — "+out.spin.winnerTrack+" ("+out.spin.tier+")!");checkSession();}
-async function setNowPlaying(id){const r=await fetch("/api/now-playing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});if(r.ok)alert("Pushed track #"+id+" to live stream widgets!");}
-  let tiktokLiveState = {
+async function setNowPlaying(id){
+  const r=await fetch("/api/now-playing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  if(r.ok){
+    syncLivePanel();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+}
+
+let tiktokLiveState = {
   emeraldco: { isLive: false },
   jayclerr: { isLive: false }
 };
@@ -551,18 +703,6 @@ function renderTikTokButtons() {
     jBtn.textContent = `Jayclerr (@jayclerronone): ${live ? '🔴 LIVE' : 'OFFLINE'}`;
     jBtn.className = live ? 'btn' : 'btn ghost';
   }
-}
-
-async function syncTikTokLive() {
-  try {
-    const r = await fetch('/api/now-playing');
-    if (!r.ok) return;
-    const data = await r.json();
-    if (data.tiktokLive) {
-      tiktokLiveState = data.tiktokLive;
-      renderTikTokButtons();
-    }
-  } catch (e) {}
 }
 
 async function toggleTikTokLive(host) {
@@ -583,7 +723,6 @@ async function toggleTikTokLive(host) {
   }
 }
 
-syncTikTokLive();
 async function deleteItem(id){
  if(!confirm('Delete this submission permanently?'))return;
  const r=await fetch(`/api/admin/submissions/${id}`,{method:'DELETE'});
@@ -615,9 +754,10 @@ async function changeMyPassword() {
   document.getElementById('curPass').value = '';
   document.getElementById('newPass').value = '';
   document.getElementById('confNewPass').value = '';
-  alert('🔑 Password updated successfully!');
+  alert('🔑 Password updated!');
 }
 
 loadAccountsStatus();
 checkSession();
+setInterval(syncLivePanel, 3000);
 </script></body></html>
