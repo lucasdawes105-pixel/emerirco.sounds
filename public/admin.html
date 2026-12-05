@@ -361,6 +361,7 @@ function updateNpOverall(idx, val) {
   const avg = sliders.reduce((sum, el) => sum + parseFloat(el.value || 8), 0) / sliders.length;
   const out = document.getElementById('npAdminOverall');
   if (out) out.textContent = avg.toFixed(1);
+  pushAdminRatingToWidget();
 }
 
 function getNpRatingsObject() {
@@ -374,27 +375,45 @@ function getNpRatingsObject() {
   return { ratings, avg };
 }
 
+let liveRatingPushTimer = null;
+function pushAdminRatingToWidget() {
+  if (!currentNpData) return;
+  clearTimeout(liveRatingPushTimer);
+  liveRatingPushTimer = setTimeout(() => {
+    const { ratings, avg } = getNpRatingsObject();
+    fetch('/api/admin/live-rating', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        trackId: currentNpData.id,
+        hostName: cachedState.currentAdminName || 'Host',
+        ratings,
+        average: avg
+      })
+    }).catch(() => {});
+  }, 250);
+}
+
 async function submitAdminLiveVote() {
   if (!currentNpData) return;
-  const { ratings } = getNpRatingsObject();
-  const r = await fetch('/api/rate', {
+  const { ratings, avg } = getNpRatingsObject();
+  const r = await fetch('/api/admin/live-rating', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       trackId: currentNpData.id,
-      voter: cachedState.currentAdminName || 'Host',
-      ratings
+      hostName: cachedState.currentAdminName || 'Host',
+      ratings,
+      average: avg
     })
   });
-  const out = await r.json();
   if (!r.ok) {
-    alert(out.error || 'Could not submit live vote.');
+    alert('Could not update Admin Live Rating widget.');
     return;
   }
   syncLivePanel();
-  alert('📡 Live rating submitted to stream HUD!');
+  alert(`📡 Admin Live Score (${avg.toFixed(1)}/10) pushed to stream widget!`);
 }
-
 async function publishFromLiveDeck() {
   if (!currentNpData) return;
   const { avg } = getNpRatingsObject();
